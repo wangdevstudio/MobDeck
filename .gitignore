@@ -45,3 +45,4 @@ screenshot-*.jpeg
 *.html
 *.pdf
 !/skills/mobdeck/SKILL.md
+!/README.md

@@ -8,6 +8,7 @@ from contextvars import copy_context
 from pathlib import Path
 
 from mobdeck.core import PLATFORMS, Device, Driver, Error
+from mobdeck.platforms import ios_dependencies
 from mobdeck.platforms.android import AndroidDriver
 from mobdeck.platforms.harmony import HarmonyDriver
 from mobdeck.platforms.ios import IOSDriver
@@ -24,6 +25,7 @@ TOOLS = {
         "security",
         "codesign",
         "otool",
+        "brew",
     ],
     "android": ["adb", "apksigner", "zipalign"],
     "harmony": ["hdc", "java", "hap-sign-tool.jar", "ffmpeg"],
@@ -73,7 +75,10 @@ def _parallel(platforms, job):
                 yield p, None, error
 
 
-def inventory(platform=None):
+def inventory(platform=None, *, operation="devices"):
+    # Aggregate discovery and diagnostic plans must not provision unrelated tools.
+    if platform == "ios" and operation != "plan":
+        ios_dependencies.ensure(operation)
     devices, warnings, coverage = [], [], {}
     failures = []
     for p, rows, error in _parallel(
@@ -99,17 +104,19 @@ def inventory(platform=None):
     return devices, coverage, warnings
 
 
-def resolve(platform=None, refs=None, package_platform=None, *, allow_partial=False) -> list[Device]:
+def resolve(
+    platform=None, refs=None, package_platform=None, *, allow_partial=False, operation="devices"
+) -> list[Device]:
     refs = refs or []
     if len(refs) != len(set(refs)):
         raise invalid("同一设备不能重复指定。")
     scopes = [scope(platform, ref, package_platform) for ref in refs or [None]]
     if len(set(scopes)) > 1:
         # Only explicitly selected platforms participate in a batch.
-        devices = [d for p in dict.fromkeys(scopes) for d in inventory(p)[0]]
+        devices = [d for p in dict.fromkeys(scopes) for d in inventory(p, operation=operation)[0]]
         warnings = []
     else:
-        devices, _, warnings = inventory(scopes[0])
+        devices, _, warnings = inventory(scopes[0], operation=operation)
     if not refs and warnings and not allow_partial:
         raise Error(
             "DISCOVERY_INCOMPLETE",
@@ -120,7 +127,10 @@ def resolve(platform=None, refs=None, package_platform=None, *, allow_partial=Fa
         )
     if refs:
         return [require_one(devices, ref) for ref in refs]
-    return [require_one(devices)]
+    selected = require_one(devices)
+    if not scopes[0] and selected.platform == "ios":
+        ios_dependencies.ensure(operation)
+    return [selected]
 
 
 def require_one(devices: list[Device], ref=None) -> Device:
@@ -188,6 +198,15 @@ def _diagnose(platform):
         item["local_profiles"] = sum(
             1 for d in folders for _ in (Path.home() / "Library" / d).glob("*.mobileprovision")
         )
+        guidance = ios_dependencies.guidance(tools)
+        item["auto_install"] = ios_dependencies.enabled()
+        if item["development_identities"] == 0:
+            guidance.append(ipa.CERTIFICATE_HELP)
+        elif item["development_identities"] is None:
+            guidance.append("未能读取钥匙串，请运行 mobdeck ios certificates 查看原因。")
+        if not item["local_profiles"]:
+            guidance.append(ipa.PROFILE_HELP)
+        item["guidance"] = guidance
     return item
 
 

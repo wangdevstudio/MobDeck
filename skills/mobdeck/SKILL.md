@@ -5,7 +5,13 @@ description: 使用 MobDeck 管理本机连接的 iOS、Android 和 HarmonyOS NE
 
 # MobDeck
 
-优先调用 `mobdeck`。若命令未安装且位于 MobDeck 仓库，可用 `.venv/bin/mobdeck` 或 `PYTHONPATH=src python3 -m mobdeck`。业务命令加 `--json`，选项以当前子命令的 `--help` 为准。仅在需要诊断工具环境时运行 `mobdeck doctor --json`。
+优先调用 `mobdeck`。若命令未安装且位于 MobDeck 仓库，可用 `.venv/bin/mobdeck` 或 `PYTHONPATH=src python3 -m mobdeck`。业务命令加 `--json`，选项以当前子命令的 `--help` 为准。
+
+## 首次使用 iOS
+
+- 用户只要求诊断时，用 `mobdeck doctor -p ios --json`。检查 `data.platforms.ios.capabilities` 和 `guidance`。只读查询不会自动装工具。需要重签时先用 `mobdeck ios certificates --json` 检查本机签名身份。若列表为空，转述 `data.guidance` 中的 Xcode 创建或本机导入步骤。不要索取证书私钥、口令或 Apple 账号。
+- iOS 真机任务及 IPA 安装用 `mobdeck devices -p ios --json` 选机。首次操作可能先从已配置的签名安装包或 Homebrew 安装缺失的 iOS 工具，必要时会引导安装 Homebrew。若用户要求不修改主机，为命令设置 `MOBDECK_NO_AUTO_INSTALL=1`。仅查签名、离线重签或查看安装包时无需先列设备。
+- 若系统要求管理员授权，请用户在本机终端完成。安装校验失败时报告原因，不能跳过校验或改用来源不明的脚本。无需自行执行 sudo 或重复安装依赖。
 
 ## 锁定目标
 

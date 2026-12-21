@@ -170,7 +170,9 @@ def install(
     if output:
         output = destination(path, fmt, output)
     with stage(path) as package:
-        selected = resolve(platform, refs, package.platform)
+        if resign:
+            ipa.require_identity()
+        selected = resolve(platform, refs, package.platform, operation="install")
 
         def perform(driver, device):
             return _deploy_one(

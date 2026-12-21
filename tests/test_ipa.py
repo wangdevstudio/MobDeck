@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from mobdeck.cli import main
 from mobdeck.core import Error
 from mobdeck.packages import ipa
 from mobdeck.packages.ipa import bundle, provisioning
@@ -68,7 +69,13 @@ def make_ipa(path, executable="Demo", platform="iPhoneOS", nested=False):
 @pytest.fixture
 def tools(monkeypatch):
     signed = []
-    state = {"encrypted": False, "signed": signed, "verify": True, "old": {}}
+    state = {
+        "encrypted": False,
+        "signed": signed,
+        "verify": True,
+        "old": {},
+        "identities": f'1) {SHA} "Apple Development: Demo"',
+    }
 
     def run(cmd, *args, **kwargs):
         def output(value=b"", code=0):
@@ -76,7 +83,7 @@ def tools(monkeypatch):
 
         if cmd == "/usr/bin/security":
             if args[0] == "find-identity":
-                return output(f'1) {SHA} "Apple Development: Demo"'.encode())
+                return output(state["identities"].encode())
             assert args[0] == "cms"
             return output(args[-1].read_bytes())
         if cmd == "/usr/bin/otool":
@@ -101,6 +108,58 @@ def tools(monkeypatch):
     for module in (ipa, provisioning, bundle):
         monkeypatch.setattr(module, "run", run)
     return state
+
+
+@pytest.mark.parametrize(
+    "identities", ["0 valid identities found", f'1) {SHA} "Apple Distribution: Demo"']
+)
+def test_missing_development_identity_guides_recovery(tmp_path, tools, capsys, identities):
+    source = make_ipa(tmp_path / "Demo.ipa")
+    profile = make_profile(tmp_path / "test.mobileprovision")
+    tools["identities"] = identities
+    args = [str(source), "-d", f"ios:{DEVICE}", "--profile", str(profile)]
+    assert main(["ipa", "plan", *args, "--json"]) == 5
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error["code"] == "CERTIFICATE_MISSING"
+    assert error["stage"] == "plan"
+    assert error["message"] == ipa.CERTIFICATE_HELP
+    assert main(["ipa", "resign", *args]) == 5
+    message = capsys.readouterr().err
+    for step in (
+        "Manage Certificates",
+        "Apple Development",
+        ".p12",
+        "私钥",
+        "mobdeck ios certificates",
+        "mobdeck ipa plan",
+        "mobdeck install",
+    ):
+        assert step in message
+    assert not tools["signed"]
+    assert not (tmp_path / "Demo.signed.ipa").exists()
+
+
+def test_direct_preflight_needs_no_local_signing_identity(tmp_path, tools):
+    source = make_ipa(tmp_path / "Demo.ipa")
+    profile = make_profile(tmp_path / "test.mobileprovision")
+    with zipfile.ZipFile(source, "a") as archive:
+        archive.write(profile, "Payload/Mob Deck.app/embedded.mobileprovision")
+    tools["old"] = {APP_ID: f"PREFIX.{BID}", GROUPS: [f"PREFIX.{BID}"], TEAM: "DEMO"}
+    tools["identities"] = "0 valid identities found"
+    ipa.check_install(ipa.inspect(source), DEVICE)
+    assert not tools["signed"]
+
+
+def test_missing_profiles_guides_recovery(tmp_path, tools, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    source = make_ipa(tmp_path / "Demo.ipa")
+    with pytest.raises(Error) as failure:
+        ipa.plan(source, DEVICE)
+    assert failure.value.code == "PROFILE_MISSING"
+    assert str(failure.value) == ipa.PROFILE_HELP
+    assert "App ID" in ipa.PROFILE_HELP and "UDID" in ipa.PROFILE_HELP
+    assert "开发证书" in ipa.PROFILE_HELP and "mobdeck ios profiles" in ipa.PROFILE_HELP
+    assert not tools["signed"]
 
 
 def test_signing_with_wildcard_and_exact_profiles(tmp_path, tools):
@@ -160,6 +219,8 @@ def test_plan_rejects_incompatible_profiles(tmp_path, tools, override, expected)
         ipa.plan(app, DEVICE, profiles=[profile])
     assert failure.value.code == expected
     assert failure.value.exit_code == 5
+    assert "mobdeck ipa plan" in str(failure.value)
+    assert "mobdeck ios profiles" in str(failure.value)
     assert not tools["signed"]
 
 

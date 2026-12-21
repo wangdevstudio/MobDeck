@@ -12,9 +12,28 @@ from mobdeck.runtime import run
 
 from .archive import pack, unpack
 from .bundle import Bundle, analyze, read_entitlements, verify
-from .provisioning import Plan, certificates, load_profiles, profiles, select, unauthorized_capabilities
+from .provisioning import (
+    CERTIFICATE_HELP,
+    PROFILE_HELP,
+    Plan,
+    certificates,
+    load_profiles,
+    profiles,
+    select,
+    unauthorized_capabilities,
+)
 
-__all__ = ["certificates", "check_install", "inspect", "plan", "profiles", "resign"]
+__all__ = [
+    "CERTIFICATE_HELP",
+    "PROFILE_HELP",
+    "certificates",
+    "check_install",
+    "inspect",
+    "plan",
+    "profiles",
+    "require_identity",
+    "resign",
+]
 
 
 def inspect(path: Path) -> Package:
@@ -67,10 +86,18 @@ def check_install(package: Package, udid: str) -> None:
         verify(bundle.main.path, "preflight")
 
 
+def require_identity() -> set[str]:
+    """Fail before device setup when this Mac cannot sign at all."""
+    identities = {item["fingerprint"] for item in certificates()}
+    if not identities:
+        raise Error("CERTIFICATE_MISSING", CERTIFICATE_HELP, stage="plan", exit_code=5)
+    return identities
+
+
 def _select(bundle: Bundle, udid: str, team: str | None, paths: list[Path] | None) -> Plan:
     bundle.require_unencrypted()
     targets = {item.bid: item.entitlements for item in bundle.targets.values()}
-    fingerprints = {item["fingerprint"] for item in certificates()}
+    fingerprints = require_identity()
     return select(targets, load_profiles(paths), fingerprints, udid, team)
 
 

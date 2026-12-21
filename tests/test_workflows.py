@@ -59,6 +59,8 @@ def _metadata(path):
 
 @pytest.fixture
 def drivers(monkeypatch):
+    monkeypatch.setenv("MOBDECK_NO_AUTO_INSTALL", "1")
+    monkeypatch.setattr(ipa, "certificates", lambda: [{"fingerprint": "test"}])
     backends = {name: FakeDriver(name) for name in PLATFORMS}
     monkeypatch.setattr(devices, "FACTORIES", {k: (lambda d=d: d) for k, d in backends.items()})
     for module in deploy.FORMATS.values():

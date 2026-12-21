@@ -21,7 +21,8 @@ def _package(a, result):
             devices.scope("ios", a.refs[0])
             result.target = a.refs[0]
         else:
-            result.target = devices.resolve("ios")[0].id
+            ipa.require_identity()
+            result.target = devices.resolve("ios", operation=a.sub)[0].id
         options = {"udid": result.target.partition(":")[2], "team": a.team, "profiles": a.profiles}
         if a.sub == "plan":
             result.data = ipa.plan(path, **options)
@@ -74,7 +75,10 @@ def dispatch(a, result: Outcome):
     elif cmd in deploy.FORMATS:
         _package(a, result)
     elif cmd == "ios" and a.sub in ("certificates", "profiles"):
-        result.data = {a.sub: ipa.certificates() if a.sub == "certificates" else ipa.profiles()}
+        certificates = a.sub == "certificates"
+        result.data = {a.sub: ipa.certificates() if certificates else ipa.profiles()}
+        if not result.data[a.sub]:
+            result.data["guidance"] = ipa.CERTIFICATE_HELP if certificates else ipa.PROFILE_HELP
     elif cmd == "install":
         deploy.install(
             result,
@@ -90,7 +94,11 @@ def dispatch(a, result: Outcome):
         app = getattr(a, "app_id", None) or getattr(a, "app", None)
         if app is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", app):
             raise devices.invalid("应用标识格式无效。")
+        operation = a.sub if cmd in devices.PLATFORMS else cmd
         selected = devices.resolve(
-            cmd if cmd in devices.PLATFORMS else platform, a.refs, allow_partial=cmd in ("info", "apps")
+            cmd if cmd in devices.PLATFORMS else platform,
+            a.refs,
+            allow_partial=cmd in ("info", "apps"),
+            operation="app_logs" if cmd == "logs" and app else operation,
         )
         execute(result, selected, lambda driver, d: _one(a, driver, d, result))

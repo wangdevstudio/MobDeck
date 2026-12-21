@@ -64,6 +64,8 @@ def render(payload):
                 print(
                     f"  开发身份  {_cell(item['development_identities'])}    描述文件  {item['local_profiles']}"
                 )
+                for message in item.get("guidance", ()):
+                    print(f"  提示  {_cell(message)}")
     elif op == "logs" and data:
         print("\n".join(_cell(line) for line in data["logs"].splitlines()))
     elif op == "install" and data.get("verified"):
@@ -85,5 +87,6 @@ def render(payload):
         print(f"{error['code']}  {_cell(error['message'])}", file=sys.stderr)
         if error.get("cause"):
             print(_cell(error["cause"].get("message")), file=sys.stderr)
+        option = "--team" if error["code"] == "TEAM_AMBIGUOUS" else "-d"
         for ref in error.get("candidates", []):
-            print("  -d " + _cell(ref), file=sys.stderr)
+            print(f"  {option} " + _cell(ref), file=sys.stderr)

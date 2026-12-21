@@ -12,6 +12,7 @@ import selectors
 import shutil
 import signal
 import subprocess as sp
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -59,6 +60,9 @@ def _locations(name):
         yield from _android_tools(base, name)
     for folder in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"):
         yield Path(folder) / name
+    if name in ("idevice_id", "ideviceinfo", "idevicesyslog", "ideviceinstaller"):
+        yield Path("/opt/local/bin") / name
+        yield Path.home() / ".local/bin" / name
 
 
 def _android_tools(base, name):
@@ -81,6 +85,15 @@ def find_tool(name: str) -> str | None:
     return None
 
 
+def _child_env(env=None):
+    # Never forward signing passwords to discovery, device or unrelated SDK subprocesses.
+    child_env = {
+        k: v for k, v in os.environ.items() if k not in ("MOBDECK_STORE_PASS", "MOBDECK_KEY_PASS")
+    }
+    child_env.update(env or {})
+    return child_env
+
+
 def _spawn(args, env=None, **kwargs):
     executable = find_tool(str(args[0]))
     if not executable:
@@ -91,12 +104,29 @@ def _spawn(args, env=None, **kwargs):
             stage="dependencies",
             tool=str(args[0]),
         )
-    # Never forward signing passwords to discovery, device or unrelated SDK subprocesses.
-    child_env = {
-        k: v for k, v in os.environ.items() if k not in ("MOBDECK_STORE_PASS", "MOBDECK_KEY_PASS")
-    }
-    child_env.update(env or {})
-    return sp.Popen([executable, *map(str, args[1:])], env=child_env, start_new_session=True, **kwargs)
+    return sp.Popen(
+        [executable, *map(str, args[1:])], env=_child_env(env), start_new_session=True, **kwargs
+    )
+
+
+def run_installer(*args: str | Path) -> int:
+    """Leave OS authorization to the installer on a real terminal. Never pipe passwords."""
+    if not (sys.stdin and sys.stdin.isatty() and sys.stderr and sys.stderr.isatty()):
+        if args[0] == "/usr/bin/sudo":
+            args = (args[0], "-n", *args[1:])
+        return run(*args, env={"NONINTERACTIVE": "1"}, timeout=1200, check=False).returncode
+    # Keep the controlling terminal for sudo and reserve stdout for the CLI result.
+    try:
+        return sp.run(
+            list(map(str, args)),
+            stdout=sys.stderr,
+            stderr=sys.stderr,
+            env=_child_env(),
+            timeout=timeout_override.get() or 1200,
+            check=False,
+        ).returncode
+    except sp.TimeoutExpired:
+        raise Error("TOOL_TIMEOUT", "安装程序执行超时。", stage="dependencies", exit_code=3) from None
 
 
 def _stop(proc):

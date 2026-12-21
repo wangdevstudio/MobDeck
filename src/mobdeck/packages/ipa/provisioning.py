@@ -30,6 +30,28 @@ PROFILE_CAPABILITIES = (
     "com.apple.developer.ubiquity-kvstore-identifier",
 )
 
+CERTIFICATE_HELP = (
+    "本机钥匙串中没有可用于重签的 Apple Development 证书和对应私钥。"
+    "在 Xcode → Settings → Accounts（Apple Accounts）中登录并选择团队，"
+    "通过 Manage Certificates → + → Apple Development 创建签名身份，"
+    "或在本机钥匙串导入自己有权使用且含私钥的 .p12 文件。"
+    "用 mobdeck ios certificates 检查，再运行 mobdeck ipa plan Demo.ipa。"
+    "若原包签名有效且已授权目标设备，可直接运行 mobdeck install Demo.ipa。"
+)
+_PROFILE_SETUP = (
+    "请在 Xcode 或 Apple Developer 为主应用和扩展分别配置与 App ID 和权限匹配的开发描述文件，"
+    "确保它们属于同一团队、包含同一开发证书和目标设备 UDID。"
+    "用 mobdeck ios profiles 查看本机文件，再运行 mobdeck ipa plan Demo.ipa 复查。"
+    "若文件单独下载，可在命令后添加 --profile App.mobileprovision。"
+)
+PROFILE_HELP = "未找到匹配的 iOS 开发描述文件。" + _PROFILE_SETUP
+_PROFILE_FAILURES = {
+    "PROFILE_EXPIRED": "描述文件已过期或尚未生效。",
+    "PROFILE_DEVICE_MISMATCH": "描述文件未授权目标设备。",
+    "PROFILE_CERTIFICATE_MISMATCH": "描述文件中没有本机可用的开发证书。",
+    "PROFILE_TEAM_MISMATCH": "描述文件与指定团队不匹配。",
+}
+
 
 def _failure(code: str, message: str, **details) -> Error:
     return Error(code, message, stage="plan", exit_code=5, **details)
@@ -238,7 +260,7 @@ def select(
 ) -> Plan:
     """Choose one certificate/team covering every component, preferring exact profiles."""
     if not fingerprints:
-        raise _failure("CERTIFICATE_MISSING", "钥匙串没有可用的 Apple Development 证书及私钥。")
+        raise _failure("CERTIFICATE_MISSING", CERTIFICATE_HELP)
     now = datetime.now(UTC)
     rejected: Counter[str] = Counter()
     candidates: dict[tuple[str, str], list[Profile]] = {}
@@ -254,11 +276,8 @@ def select(
             candidates.setdefault((profile.team, identity), []).append(profile)
     if not candidates:
         code = next(iter(rejected)) if len(rejected) == 1 else "PROFILE_MISSING"
-        raise _failure(
-            code,
-            "没有同时匹配设备、有效开发证书和团队的 iOS 描述文件。请检查 Xcode 配置。",
-            rejections=dict(rejected),
-        )
+        message = _PROFILE_FAILURES[code] + _PROFILE_SETUP if code in _PROFILE_FAILURES else PROFILE_HELP
+        raise _failure(code, message, rejections=dict(rejected))
 
     choices = []
     missing = set()
@@ -285,13 +304,11 @@ def select(
             details = [{"app_id": bid, "key": key} for bid, key in sorted(conflicts)]
             raise _failure(
                 "ENTITLEMENT_MISMATCH",
-                "描述文件无法授权所需权限，未移除组件或权限。",
+                "描述文件无法授权所需权限，未移除组件或权限。" + _PROFILE_SETUP,
                 conflicts=details,
                 missing=sorted(missing),
             )
-        raise _failure(
-            "PROFILE_MISSING", "无法为主应用与各扩展匹配同一团队和证书。", missing=sorted(missing)
-        )
+        raise _failure("PROFILE_MISSING", PROFILE_HELP, missing=sorted(missing))
     teams = sorted({item.team for item in choices})
     if len(teams) > 1:
         raise _failure(
