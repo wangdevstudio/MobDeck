@@ -2,9 +2,9 @@
 
 **在 macOS 上用一套命令管理 iOS、Android 和 HarmonyOS NEXT 真机。**
 
-MobDeck 根据安装包选择平台，检查签名与目标设备，安装后回查应用版本。开发者可以直接使用 CLI，也可以让 [MobDeck Skill](skills/mobdeck/SKILL.md) 调用同一套命令。脚本和 AI 客户端共享[版本化 JSON 接口](contracts/v1/result.schema.json)。
+MobDeck 根据安装包选择平台，检查签名与目标设备，安装后回查应用版本。连接 iPhone 或 iPad 后，还能用 `mobdeck ui` 查看界面、点按控件、滑动和输入文字。开发者可以直接使用 CLI，也可以让 [MobDeck Skill](skills/mobdeck/SKILL.md) 调用同一套命令。脚本和 AI 客户端共享[版本化 JSON 接口](contracts/v1/result.schema.json)。
 
-[快速开始](#快速开始) · [环境准备](#环境准备) · [设备选择](#设备选择) · [IPA 重签](#ipa-重签) · [常用命令](#常用命令) · [Skill](#skill) · [自动化](#自动化) · [故障排查](#故障排查) · [开发](#开发)
+[快速开始](#快速开始) · [环境准备](#环境准备) · [设备选择](#设备选择) · [iOS 真机调试](#ios-真机调试) · [IPA 重签](#ipa-重签) · [常用命令](#常用命令) · [Skill](#skill) · [自动化](#自动化) · [故障排查](#故障排查) · [开发](#开发)
 
 ```bash
 mobdeck devices                          # 列出已连接的真机
@@ -19,7 +19,7 @@ mobdeck screenshot -p harmony -o ui.jpg  # 保存鸿蒙设备的当前画面
 | 包检查与签名 | 应用及扩展的签名诊断、重签计划 | 清单解析、密钥库签名 | Stage / FA 清单解析、本地签名 |
 | 应用启动 | 按 Bundle ID 启动 | 自动选择入口或指定 Activity | 自动选择入口或指定 Ability |
 | 截图与定时录屏 | PNG / MP4，依赖 Xcode 能力 | PNG / MP4 | JPEG / 无声 MP4 |
-| 平台专属操作 | 开发证书、描述文件、配对状态 | 前台 Activity、应用权限 | 指定模块启动 Ability |
+| 平台专属操作 | XCTest 界面操作、开发证书、描述文件、配对状态 | 前台 Activity、应用权限 | 指定模块启动 Ability |
 
 ## 快速开始
 
@@ -54,6 +54,7 @@ mobdeck devices
 | 设备发现、详情、日志 | `libimobiledevice` 提供的 `idevice_id`、`ideviceinfo`、`idevicesyslog` |
 | 查询、安装、卸载应用及按应用过滤日志 | `ideviceinstaller` 1.2 或更高版本 |
 | 启停应用、截图、录屏 | Xcode 的 `xcrun devicectl`，可用子命令取决于 Xcode 版本 |
+| XCTest 真机调试 | Xcode 16 或更高版本的 `xcodebuild`、iOS SDK 和 `xcresulttool` |
 | IPA 检查与开发重签 | macOS 钥匙串、`security`、`codesign`、`otool` 和本地签名材料 |
 
 **不需要预装 Homebrew。** 在 macOS 上，指定 iOS 平台、选中 iOS 真机或安装 IPA 时，MobDeck 会按当前操作检查所需命令。工具齐全时直接执行。缺少工具时按以下顺序处理。
@@ -96,6 +97,71 @@ mobdeck screenshot -d ios:UDID -d android:SERIAL
 - `-d` 锁定具体设备。请把示例中的 `ios:UDID` 或 `android:SERIAL` 换成 `devices` 输出的完整 ID，网络设备保留端口。
 - 多台设备同时匹配时，命令会列出候选项。指定设备离线、未授权或与包类型不符时，命令停止。
 - 只有 `install` 和 `screenshot` 支持重复传入 `-d`。批量操作先检查目标，再按顺序执行。首次失败后停止，已完成的操作保留。批量模式下请省略 `-o`。
+
+## iOS 真机调试
+
+`mobdeck ui` 通过 XCTest 操作 iOS 真机上的应用。解锁手机、信任这台 Mac、开启开发者模式，并在 Xcode 中确认设备可用于测试。首次使用需要[开发签名](#没有开发者证书怎么办)，只为 MobDeck 的独立测试程序（Runner）签名，无需修改或重签手机上的应用。
+
+### 用 USB 连接后操作手机
+
+用 `mobdeck devices -p ios` 和 `mobdeck apps -d ios:UDID` 查到实际设备 ID 和 Bundle ID，替换示例中的 `ios:UDID` 和 `com.example.demo`。`ui` 目前只支持 iOS 真机，可选传 `-p ios`。只有一台匹配设备时可以省略 `-d`。
+
+```bash
+mobdeck ui check -d ios:UDID                  # 编译并签名 Runner，不安装
+mobdeck ui open com.example.demo -d ios:UDID  # 启动会话，将应用带到前台
+mobdeck ui tree -d ios:UDID --json            # 从界面树找控件标识
+mobdeck ui tap --id searchButton -d ios:UDID  # 替换为实际按钮的 identifier
+mobdeck ui wait --id searchField -d ios:UDID
+mobdeck ui type --id searchField --text MobDeck -d ios:UDID
+mobdeck ui screenshot -o search.png -d ios:UDID
+mobdeck ui close -d ios:UDID                  # 结束会话，保留应用运行状态
+```
+
+首次操作时，Xcode 会在手机上安装并启动 Runner。每台 USB 设备复用自己的会话，空闲 180 秒后退出。用 `mobdeck ui status` 查会话状态。会话内省略 `--app` 时，沿用上次成功指定的应用。
+
+**网络设备每次单独执行**，操作应用时请显式指定 Bundle ID，例如 `mobdeck ui tree -d ios:UDID --app com.example.demo --activate`。连续操作建议用[脚本](#一次执行多步操作)。
+
+若签名失败，用 `mobdeck ios certificates` 和 `mobdeck ios profiles` 检查本机开发身份和授权该设备的描述文件。多个团队匹配时用 `--team` 指定团队 ID。可用 `--runner-id com.example.MobDeckUITests` 指定测试包标识，Xcode 会为 Runner 加上 `.xctrunner` 后缀。仅在允许 Xcode 访问 Apple 更新签名资料时加 `--allow-provisioning-updates`，该选项不会自动注册设备。
+
+### 定位控件与执行手势
+
+用 `ui state` 查应用状态，`ui activate` 将应用带到前台，`ui launch` 重新启动，`ui terminate` 结束进程，`ui home` 返回主屏幕。读取界面树、截图和操作控件时默认要求应用已在前台，单步命令可加 `--activate`。
+
+先用 `ui tree` 查看控件的 `identifier`、`label`、`type` 和 `frame`，优先按唯一标识定位。遇到同名控件时可用 `--kind` 限定类型，例如 `mobdeck ui tap --label Search --kind searchField -d ios:UDID`。坐标使用屏幕点（pt），截图尺寸使用像素。系统或应用没有公开无障碍属性的控件可能需要按坐标操作。树超过大小限制时 `truncated` 为 `true`。
+
+| 操作 | 接在 `mobdeck ui` 后的参数 |
+| --- | --- |
+| 点按、双击、长按 | `tap --id searchButton`、`double-tap --point 120 300`、`press --label 收藏 --duration 1`，三种定位方式任选其一 |
+| 输入文字 | `type --id searchField --text MobDeck`，也可用 `--label` 定位或用 `--stdin` 读取文字。最多 4096 个字符，标准输入会保留换行 |
+| 等待出现或消失 | `wait --label 搜索 --seconds 10`，也可用 `--id` 定位，加 `--absent` 等待消失。超时范围为 0–120 秒 |
+| 滑动或拖动 | `swipe --direction up` 支持 `up/down/left/right`，可加 `--id` 或 `--label`。使用 `swipe --from 100 500 --to 100 200 --duration 0.1` 时，时长为拖动前按住的秒数 |
+
+长按和拖动的 `--duration` 范围为 0.01–30 秒。
+
+### 一次执行多步操作
+
+将以下内容保存为 `flow.json`，按实际界面替换控件标识。
+
+```json
+[
+  {"action": "activate"},
+  {"action": "tap", "id": "searchButton"},
+  {"action": "wait", "id": "searchField", "timeout": 10},
+  {"action": "type", "id": "searchField", "text": "MobDeck"},
+  {"action": "screenshot"}
+]
+```
+
+```bash
+mobdeck ui script flow.json -d ios:UDID --app com.example.demo -o results.png --json
+```
+
+文件名用 `-` 可从标准输入读 JSON 数组。每步用 `action` 指定操作，双击写作 `doubleTap`。定位用 `id`、`label` 或 `x` 和 `y`。拖动另加 `toX` 和 `toY`，其他选项用 `kind`、`duration`、`direction`、`absent` 等同名字段。
+
+每次最多 50 步、5 张截图，操作参数合计不超过 64 KiB。只有一张截图时可用 `-o` 指定新文件。首次失败即停止，已完成步骤见 `data.results`，截图路径见 `artifacts[].path`。
+
+> [!IMPORTANT]
+> 脚本会直接操作手机。请先核对步骤，使用测试数据，并在分享前检查界面树、截图和日志中的敏感信息。
 
 ## IPA 重签
 
@@ -191,6 +257,8 @@ test -e .agents/skills/mobdeck || ln -s ../../skills/mobdeck .agents/skills/mobd
 
 > $mobdeck 把 Demo.ipa 重签安装到已连接的 iPhone，核对版本后截图。如果有多台 iPhone，先让我选择。
 
+> $mobdeck 用 XCTest 打开 iPhone 上的 com.example.demo，检查搜索按钮能否点开输入框，并截下结果。
+
 跨项目使用时，将整个 `skills/mobdeck` 目录安装到客户端的 [Skill 搜索目录](https://developers.openai.com/codex/skills/)，并确保客户端可以运行 `mobdeck`。
 
 ## 自动化
@@ -222,6 +290,10 @@ mobdeck install Demo.ipa --resign -d ios:UDID --json
 | `PKG_UNTRUSTED` / `HOMEBREW_INTEGRITY_FAILED` | 停止使用该安装包，检查来源、网络和 MobDeck 版本，保留签名与完整性检查 |
 | `DEPENDENCY_INSTALL_FAILED` | 运行提示中的 `brew install` 命令查看详细错误，再用 `mobdeck doctor -p ios` 检查工具路径 |
 | `DEVICE_AMBIGUOUS` / `DEVICE_UNAUTHORIZED` | 用 `devices` 查看完整 ID，解锁并授权后用 `-d` 指定目标 |
+| `APP_NOT_FOREGROUND` | 核对应用标识，要切换到该应用时用 `mobdeck ui open com.example.demo -d ios:UDID` |
+| `UI_AUTOMATION_TIMEOUT` | 保持手机亮屏解锁，在手机上确认 UI 自动化提示，检查“设置 → 开发者”中的自动化选项 |
+| `ELEMENT_AMBIGUOUS` / `ELEMENT_NOT_HITTABLE` | 用 `ui tree` 找唯一标识，检查控件是否已启用、是否在屏幕内或被遮挡 |
+| `XCTEST_UNVERIFIED` | 操作可能已生效。先检查原设备上的画面和应用状态，避免重复点按或输入 |
 | `CERTIFICATE_MISSING` / `PROFILE_MISSING` | 按[签名准备步骤](#没有开发者证书怎么办)检查证书、私钥与描述文件 |
 | `APPLICATION_IDENTIFIER_MISSING` / `ENTITLEMENT_MISMATCH` | 用 `ipa inspect` 定位组件，用 `ipa plan` 确认现有授权能否重签 |
 | `SIGNING_ID_CONFLICT` | 检查已安装版本和新包的签名标识，避免卸载造成数据丢失 |

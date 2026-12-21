@@ -115,11 +115,7 @@ def capture(
     ext = driver.video_ext if recording else driver.image_ext
     if ext not in _TYPES:
         raise Error("CAPABILITY_UNAVAILABLE", "设备不支持此媒体格式", stage="preflight", exit_code=3)
-    if output is None:
-        prefix = "record" if recording else "screenshot"
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        output = Path.cwd() / f"{prefix}-{stamp}-{secrets.token_hex(3)}{ext}"
-    output = check_output(output)
+    output = check_output(output or _destination("record" if recording else "screenshot", ext))
     if _TYPES.get(output.suffix.lower()) != _TYPES[ext]:
         raise Error("OUTPUT_FORMAT", f"此设备输出 {ext}，请调整文件后缀", stage="input", exit_code=2)
 
@@ -129,16 +125,32 @@ def capture(
             driver.record(device, path, duration)
         else:
             driver.screenshot(device, path)
-        try:
-            if path.is_symlink() or not path.is_file():
-                raise ValueError("设备工具未生成媒体文件")
-            dimensions = {}
-            if recording:
-                _check_video(path)
-            else:
-                dimensions = _dimensions(path)
-            size = path.stat().st_size
-        except (ValueError, OSError, struct.error) as exc:
-            raise Error("CAPTURE_FAILED", f"媒体文件校验失败，{exc}", stage="verify") from exc
-        result = publish(path, output)
-        return {"path": str(result), "media_type": _TYPES[ext], "bytes": size, **dimensions}
+        return _deliver(path, output, recording)
+
+
+def _destination(prefix, ext):
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    return Path.cwd() / f"{prefix}-{stamp}-{secrets.token_hex(3)}{ext}"
+
+
+def deliver_png(data: bytes, output: Path | None) -> dict:
+    with tempfile.TemporaryDirectory(prefix="mobdeck-capture-") as work:
+        path = Path(work) / "capture.png"
+        path.write_bytes(data)
+        return _deliver(path, output or _destination("screenshot", ".png"), False)
+
+
+def _deliver(path, output, recording):
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("设备工具未生成媒体文件")
+        dimensions = {}
+        if recording:
+            _check_video(path)
+        else:
+            dimensions = _dimensions(path)
+        size = path.stat().st_size
+    except (ValueError, OSError, struct.error) as exc:
+        raise Error("CAPTURE_FAILED", f"媒体文件校验失败，{exc}", stage="verify") from exc
+    result = publish(path, output)
+    return {"path": str(result), "media_type": _TYPES[path.suffix], "bytes": size, **dimensions}

@@ -8,6 +8,8 @@ from mobdeck import __version__
 from mobdeck.core import PLATFORMS
 from mobdeck.operations.devices import invalid
 
+from .xctest import add_commands
+
 
 class Parser(argparse.ArgumentParser):
     def __init__(self, *args, **kwargs):
@@ -24,14 +26,14 @@ class SinglePlatform(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
-def common(p, *, platform=False, target=False, output=False, batch=False):
+def common(p, *, platforms=(), target=False, output=False, batch=False):
     p.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="单个 JSON 结果")
     p.add_argument(
         "--verbose", action="store_true", default=argparse.SUPPRESS, help="在 stderr 显示诊断信息"
     )
     p.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="单次工具调用超时秒数")
-    if platform:
-        p.add_argument("-p", "--platform", choices=PLATFORMS, action=SinglePlatform, help="筛选目标平台")
+    if platforms:
+        p.add_argument("-p", "--platform", choices=platforms, action=SinglePlatform, help="筛选目标平台")
     if target:
         p.add_argument(
             "-d",
@@ -55,6 +57,11 @@ def parser():
     root.add_argument("--version", action="version", version="%(prog)s " + __version__)
     common(root)
     actions = root.add_subparsers(dest="command", required=True, metavar="命令")
+    ui = actions.add_parser(
+        "ui", help="操作 iOS 真机（XCTest）", description="通过 XCTest 操作 iOS 真机"
+    )
+    common(ui)
+    add_commands(ui, common)
     for cmd, description in {
         "doctor": "检查环境与工具能力",
         "devices": "列出真机和连接状态",
@@ -71,7 +78,7 @@ def parser():
         p = actions.add_parser(cmd, help=description, description=description)
         common(
             p,
-            platform=True,
+            platforms=PLATFORMS,
             target=cmd not in ("doctor", "devices"),
             output=cmd in ("install", "screenshot", "record"),
             batch=cmd in ("install", "screenshot"),

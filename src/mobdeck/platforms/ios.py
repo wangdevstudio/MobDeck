@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 from xml.parsers.expat import ExpatError
 
+from mobdeck import xctest
 from mobdeck.core import Device, Error, Package
 from mobdeck.runtime import capture_stream, find_tool, run
 
@@ -158,6 +159,9 @@ class IOSDriver:
             "screenshot": self._supports("device", "capture", "screenshot"),
             "record": self._supports("device", "capture", "screen-record"),
             "logs": bool(find_tool("idevicesyslog")),
+            "ui": discover
+            and bool(find_tool("xcrun") and find_tool("xcodebuild"))
+            and xctest.available(),
         }
 
     def devices(self) -> list[Device]:

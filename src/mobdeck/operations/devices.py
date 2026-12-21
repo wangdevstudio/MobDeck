@@ -22,6 +22,7 @@ TOOLS = {
         "ideviceinfo",
         "idevicesyslog",
         "xcrun",
+        "xcodebuild",
         "security",
         "codesign",
         "otool",
@@ -34,6 +35,7 @@ VERSIONS = {
     "ideviceinstaller": ["--version"],
     "idevice_id": ["--version"],
     "xcrun": ["devicectl", "--version"],
+    "xcodebuild": ["-version"],
     "adb": ["version"],
     "hdc": ["-v"],
     "ffmpeg": ["-version"],
@@ -199,6 +201,10 @@ def _diagnose(platform):
             1 for d in folders for _ in (Path.home() / "Library" / d).glob("*.mobileprovision")
         )
         guidance = ios_dependencies.guidance(tools)
+        if not caps.get("ui"):
+            from mobdeck.xctest import SETUP
+
+            guidance.append(SETUP)
         item["auto_install"] = ios_dependencies.enabled()
         if item["development_identities"] == 0:
             guidance.append(ipa.CERTIFICATE_HELP)

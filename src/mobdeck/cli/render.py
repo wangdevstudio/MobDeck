@@ -44,6 +44,27 @@ def _tree(value, indent=""):
         print(indent + _cell(value))
 
 
+def _ui_node(node, indent=""):
+    # Collapse anonymous containers for the terminal. JSON keeps the complete hierarchy.
+    parts = [_cell(node.get("type"))]
+    for key in ("identifier", "label", "value"):
+        if node.get(key):
+            parts.append(f"{'id' if key == 'identifier' else key}={_cell(node[key])!r}")
+    if len(parts) > 1 or parts[0] != "other":
+        frame = node.get("frame") or {}
+        values = [frame.get(k) for k in ("x", "y", "width", "height")]
+        if all(isinstance(n, (float, int)) for n in values):
+            parts.append("({:.1f}, {:.1f}) {:.1f}×{:.1f} pt".format(*values))
+        if node.get("enabled") is False:
+            parts.append("已停用")
+        if node.get("selected"):
+            parts.append("已选中")
+        print(indent + "  ".join(parts))
+        indent += "  "
+    for child in node.get("children", []):
+        _ui_node(child, indent)
+
+
 def render(payload):
     op = payload["operation"]
     data = payload["data"] or {}
@@ -66,6 +87,16 @@ def render(payload):
                 )
                 for message in item.get("guidance", ()):
                     print(f"  提示  {_cell(message)}")
+    elif op.startswith("ui ") and data.get("results"):
+        print(_cell(data["app_id"]))
+        for index, step in enumerate(data["results"], start=1):
+            print(f"{index}. {_cell(step['action'])}")
+            if "tree" in step:
+                _ui_node(step["tree"], "  ")
+                if step.get("truncated"):
+                    print("  界面树已截断。")
+            else:
+                _tree({k: v for k, v in step.items() if k not in ("action", "path")}, "  ")
     elif op == "logs" and data:
         print("\n".join(_cell(line) for line in data["logs"].splitlines()))
     elif op == "install" and data.get("verified"):

@@ -1,4 +1,4 @@
 interface:
   display_name: "MobDeck"
-  short_description: "查询三端真机、安装测试应用、检查签名并采集截图与日志"
-  default_prompt: "使用 $mobdeck 列出当前连接的真机，并说明哪些设备支持截图。"
+  short_description: "管理三端真机、签名安装应用，用 XCTest 操作 iOS 界面并截图"
+  default_prompt: "使用 $mobdeck 列出当前连接的真机，并检查这台 Mac 是否支持通过 XCTest 操作 iOS 界面。"

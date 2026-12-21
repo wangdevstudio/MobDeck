@@ -1,0 +1,122 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C72A6674426000000000000D /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A6674426000000000000E /* Session.swift */; };
+		C72A66744260000000000001 /* MobDeckUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A66744260000000000002 /* MobDeckUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C72A6674426000000000000E /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		C72A66744260000000000002 /* MobDeckUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobDeckUITests.swift; sourceTree = "<group>"; };
+		C72A66744260000000000003 /* MobDeckUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MobDeckUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		C72A66744260000000000004 = {
+			isa = PBXGroup;
+			children = (
+				C72A66744260000000000002 /* MobDeckUITests.swift */,
+				C72A6674426000000000000E /* Session.swift */,
+				C72A66744260000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C72A66744260000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (C72A66744260000000000003 /* MobDeckUITests.xctest */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C72A66744260000000000006 /* MobDeckUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C72A66744260000000000009 /* Target configurations */;
+			buildPhases = (C72A66744260000000000007 /* Sources */);
+			buildRules = ();
+			dependencies = ();
+			name = MobDeckUITests;
+			productName = MobDeckUITests;
+			productReference = C72A66744260000000000003 /* MobDeckUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C72A66744260000000000008 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = C72A6674426000000000000A /* Project configurations */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = C72A66744260000000000004;
+			productRefGroup = C72A66744260000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (C72A66744260000000000006 /* MobDeckUITests */);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C72A66744260000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (C72A66744260000000000001 /* MobDeckUITests.swift in Sources */, C72A6674426000000000000D /* Session.swift in Sources */);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C72A6674426000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C72A6674426000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mobdeck.MobDeckUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C72A66744260000000000009 /* Target configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (C72A6674426000000000000C /* Debug */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C72A6674426000000000000A /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (C72A6674426000000000000B /* Debug */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C72A66744260000000000008 /* Project object */;
+}

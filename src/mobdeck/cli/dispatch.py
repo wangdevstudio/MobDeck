@@ -74,6 +74,22 @@ def dispatch(a, result: Outcome):
         result.data = {"devices": [d.as_dict() for d in rows], "coverage": coverage}
     elif cmd in deploy.FORMATS:
         _package(a, result)
+    elif cmd == "ui":
+        from mobdeck.operations.ui import interact
+
+        from .xctest import steps
+
+        result.data = interact(
+            result,
+            a.verb,
+            steps(a),
+            refs=a.refs,
+            app=getattr(a, "app", None),
+            output=getattr(a, "output", None),
+            team=getattr(a, "team", None),
+            runner_id=getattr(a, "runner_id", None),
+            updates=getattr(a, "allow_provisioning_updates", False),
+        )
     elif cmd == "ios" and a.sub in ("certificates", "profiles"):
         certificates = a.sub == "certificates"
         result.data = {a.sub: ipa.certificates() if certificates else ipa.profiles()}
