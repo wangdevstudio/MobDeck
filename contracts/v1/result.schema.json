@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mobdeck:result:v1",
+  "title": "MobDeck CLI result v1",
+  "description": "One object on stdout per JSON invocation. Accept unknown fields for additive changes.",
+  "type": "object",
+  "required": ["schema_version", "operation", "status", "target", "data", "artifacts", "warnings", "error"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "operation": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["ok", "partial", "error"] },
+    "target": { "type": ["string", "null"] },
+    "data": { "type": ["object", "null"] },
+    "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "warnings": { "type": "array", "items": { "type": "object" } },
+    "error": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/error" }] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "error" } } },
+      "then": { "properties": { "error": { "$ref": "#/$defs/error" } } },
+      "else": { "properties": { "error": { "type": "null" }, "data": { "type": "object" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "partial" } } },
+      "then": {
+        "properties": {
+          "operation": { "enum": ["devices", "doctor"] },
+          "warnings": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "operation": { "const": "devices" }, "status": { "enum": ["ok", "partial"] } }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": ["devices", "coverage"],
+            "properties": {
+              "devices": { "type": "array", "items": { "$ref": "#/$defs/device" } },
+              "coverage": { "type": "object", "additionalProperties": { "enum": ["ok", "failed"] } }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "stage", "retryable"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "message": { "type": "string", "minLength": 1 },
+        "stage": { "type": "string", "minLength": 1 },
+        "retryable": { "type": "boolean" }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["path", "media_type", "bytes"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "media_type": { "type": "string", "pattern": "^[^ /]+/[^ /]+$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "device": {
+      "type": "object",
+      "required": ["id", "platform", "state"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(ios|android|harmony):.+$" },
+        "platform": { "enum": ["ios", "android", "harmony"] },
+        "state": { "enum": ["connected", "offline", "unauthorized", "unknown"] }
+      }
+    }
+  }
+}

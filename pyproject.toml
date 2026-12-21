@@ -1,0 +1,36 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "mobdeck"
+version = "1.0.0"
+description = "Local device management and package deployment for iOS, Android and HarmonyOS"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/wangdevstudio/MobDeck"
+Issues = "https://github.com/wangdevstudio/MobDeck/issues"
+
+[project.scripts]
+mobdeck = "mobdeck.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1", "pyyaml>=6,<7", "jsonschema>=4.20,<5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 105
+target-version = "py311"
+
+[tool.uv.build-backend]
+source-include = ["skills/mobdeck/SKILL.md", "skills/mobdeck/agents/openai.yaml", "contracts/v1/result.schema.json", "tests/test_*.py", "scripts/bundle_skill.py", "Makefile", "uv.lock"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "C4", "BLE"]
